@@ -1,9 +1,0 @@
-{
-  "appId": "com.volleybreaker.game",
-  "appName": "Volley Breaker",
-  "webDir": "dist",
-  "bundledWebRuntime": false,
-  "android": {
-    "backgroundColor": "#0D0E12"
-  }
-}
