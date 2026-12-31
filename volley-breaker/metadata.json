@@ -1,0 +1,6 @@
+{
+  "name": "Volley Breaker",
+  "description": "Precision arcade brick-breaker with 48 unique orbs, 98 unlockable trails, 4 worlds across 300 stages, tactical power-ups, and boss battles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
