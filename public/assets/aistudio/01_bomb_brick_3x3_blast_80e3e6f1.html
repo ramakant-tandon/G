@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bomb Brick 3x3 Detonation — High-Texture VFX</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; background: #000000; color: #f1f5f9;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .stage-wrap {
+    position: relative; width: min(600px, 95vw); aspect-ratio: 1 / 1;
+    background: #000000; border: 1px solid rgba(255,255,255,0.10); border-radius: 14px;
+    overflow: hidden; cursor: pointer;
+  }
+  canvas { display: block; width: 100%; height: 100%; background: #000000; }
+  .hud {
+    width: min(600px, 95vw); margin-top: 12px; padding: 10px 14px; border-radius: 10px;
+    background: #0c0f16; border: 1px solid rgba(255,255,255,0.09);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .title { font-size: 13px; font-weight: 700; }
+  .spec { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+  .controls { display: flex; gap: 6px; flex-wrap: wrap; }
+  button {
+    background: #171d2c; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 7px; padding: 6px 10px; font: 600 11px ui-monospace, monospace; cursor: pointer;
+  }
+  button:hover { border-color: #38bdf8; color: #fff; }
+  button.active { background: rgba(56,189,248,0.22); border-color: #38bdf8; color: #bae6fd; }
+</style>
+</head>
+<body>
+  <div class="stage-wrap" id="stageWrap" title="Click or Space to Replay">
+    <canvas id="c"></canvas>
+  </div>
+  <div class="hud">
+    <div>
+      <div class="title">Bomb Brick 3x3 Detonation</div>
+      <div class="spec">Organic coral-amber jagged flame billows + Voronoi cracked debris + 16 faceted glass shards + soot smoke</div>
+    </div>
+    <div class="controls">
+      <button id="btnReplay">Replay</button>
+      <button id="btnSlow">Slow 0.35x</button>
+      <button id="btnPause">Pause</button>
+      <button id="btnLoop" class="active">Auto-Loop</button>
+      <button id="btnPopup" class="active">Popup</button>
+    </div>
+  </div>
+<script>
+// ============================================================================
+// AAA HIGH-DETAIL ORGANIC NON-AI GAME VFX ENGINE (13 EXPLOSIONS & UPRIGHT VORTEX)
+// Pure #000000 Black · Zero Drop Shadows · ZERO Geometric Wireframe Lines/Circles!
+// Modeled on 5 Reference Styles:
+//   - Organic Jagged Cel/Textured Sakuga Flame Billows & Dark Soot Splatter (0FFF7FF6)
+//   - Crisp Tapered Needle Spark Slashes & Cross-Glints (F280378E)
+//   - Tight White-Hot Electric Plasma Core (DF2A1B58)
+//   - Dense Polar-Fibrous Radiating Energy Burst Core (A821644D)
+//   - Upright 620-Particle Curved Tapered Spiral Vortex Portal (A1223376)
+// ============================================================================
+
+const VFX_ITEMS = [
+  { id: 1, slug: "01_bomb_brick_3x3_blast", name: "Bomb Brick 3x3 Detonation", cat: "Explosions", color: "#FB7185", popup: "3x3 BLAST!", popupColor: "#FEF08A", shake: 5.5, radius: 112, spec: "Organic coral-amber jagged flame billows + Voronoi cracked debris + 16 faceted glass shards + soot smoke" },
+  { id: 2, slug: "02_nova_bomb_powerup", name: "Nova Bomb Power-Up Blast", cat: "Explosions", color: "#F97316", popup: "NOVA BOMB", popupColor: "#FED7AA", shake: 6.5, radius: 128, spec: "Fibrous solar eruption core + 5 branching fractal ember-lightning bolts + curling flame whips + 14 molten shards" },
+  { id: 3, slug: "03_cluster_bomb_5th_blast", name: "Cluster Bomb 1-by-1 (5th Ball)", cat: "Explosions", color: "#F97316", popup: "5TH BLAST!", popupColor: "#FACC15", shake: 4.0, radius: 88, spec: "Snappy jagged Sakuga orange-gold fire blossom + tapered golden spark slash clusters + 10 splinters" },
+  { id: 4, slug: "04_cluster_bomb_mega_3x3", name: "Cluster Bomb Mega 3x3 Shockwave", cat: "Explosions", color: "#FB7185", popup: "3x3 SHOCKWAVE", popupColor: "#FDE047", shake: 6.5, radius: 124, spec: "Heavyweight jagged crimson-gold explosion + 10 Voronoi cracked chunks + 18 faceted glass shards + smoke" },
+  { id: 5, slug: "05_cryo_nova_explosion", name: "Cryo-Freeze Orb Nova", cat: "Elemental", color: "#7DD3FC", popup: "CRYO NOVA", popupColor: "#BAE6FD", shake: 4.2, radius: 114, spec: "Fibrous glacial burst core + ragged frost billows + 16 dendritic 6-fold snowflakes + 14 ice crystal shards" },
+  { id: 6, slug: "06_vacuum_pull_shockwave", name: "Magnet Core Vacuum Pull Wave", cat: "Elemental", color: "#60A5FA", popup: "VACUUM PULL", popupColor: "#93C5FD", shake: 3.0, radius: 122, spec: "320 curved sapphire/white tapered vortex streaks whipping inward into a blazing cobalt plasma singularity" },
+  { id: 7, slug: "07_fireball_ignite_burst", name: "Fireball Power-Up Ignition", cat: "Elemental", color: "#FB923C", popup: "FIREBALL ARMED", popupColor: "#FDBA74", shake: 3.4, radius: 92, spec: "Swirling jagged Sakuga flame-crown ignition + curling amber fire tongues + rising glowing cinders" },
+  { id: 8, slug: "08_mega_launch_shockwave", name: "Mega Ball Launch Shockwave", cat: "Elemental", color: "#38BDF8", popup: "MEGA LAUNCH!", popupColor: "#FEF08A", shake: 3.6, radius: 114, spec: "Blazing sky-blue fibrous kinetic burst core + turbulent vapor gusts + 65 tapered aerodynamic spark needles" },
+  { id: 9, slug: "09_boss_shield_break_blast", name: "Boss Shield Break Explosion", cat: "Boss & Loot", color: "#38BDF8", popup: "SHIELD BROKEN!", popupColor: "#7DD3FC", shake: 6.2, radius: 124, spec: "Cyan plasma core rupture + 18 tumbling 3D beveled hex armor plates + 6 jagged electric discharge bolts" },
+  { id: 10, slug: "10_boss_phase2_eruption", name: "Boss Phase 2 Enrage Blast", cat: "Boss & Loot", color: "#D4AF37", popup: "PHASE 2 · SHIELD UP", popupColor: "#FDE047", shake: 6.8, radius: 132, spec: "Blazing royal-gold & violet fibrous eruption + curling golden-amethyst flame billows + 16 faceted crystals" },
+  { id: 11, slug: "11_boss_defeat_explosion", name: "Boss Defeat Mega Explosion", cat: "Boss & Loot", color: "#D4AF37", popup: "BOSS DEFEATED!", popupColor: "#FEF08A", shake: 8.5, radius: 152, spec: "Multi-stage finale: massive fibrous gold core + Sakuga fire billows + 28 crystals + 4 chain fire bursts" },
+  { id: 12, slug: "12_trial_crate_burst", name: "Trial Ball Crate Unlock Burst", cat: "Boss & Loot", color: "#A855F7", popup: "TRIAL ACTIVATED!", popupColor: "#E9D5FF", shake: 3.8, radius: 102, spec: "Radiating violet fibrous magic core + curling amethyst billows + 12 crystal shards + golden spark slashes" },
+  { id: 13, slug: "13_black_hole_vortex_portal", name: "Black Hole Singularity Vortex", cat: "Singularity", color: "#C084FC", popup: "", popupColor: "#E9D5FF", shake: 0, radius: 155, continuous: true, spec: "Upright standing 620-streak curved spiral vortex portal (A1223376 style) in violet-silver abyss + black horizon" }
+];
+
+function createVfxEngine() {
+  let rng = 73918245;
+  function rand() { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; }
+  function rnd(a, b) { return a + rand() * (b - a); }
+  function clamp(v, lo = 0, hi = 1) { return v < lo ? lo : (v > hi ? hi : v); }
+  function out4(t) { return 1 - Math.pow(1 - clamp(t), 4); }
+  function out3(t) { return 1 - Math.pow(1 - clamp(t), 3); }
+  function hash2(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123; return s - Math.floor(s); }
+  function vnoise2(x, y) {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+    return (a * (1 - ux) + b * ux) * (1 - uy) + (c * (1 - ux) + d * ux) * uy;
+  }
+  function fbm2(x, y) {
+    return vnoise2(x, y) * 0.50 + vnoise2(x * 2.04 + 13.1, y * 2.04 + 6.7) * 0.27 +
+           vnoise2(x * 4.12 + 29.3, y * 4.12 + 19.2) * 0.15 + vnoise2(x * 8.18 + 7.4, y * 8.18 + 41.9) * 0.08;
+  }
+  function ridged2(x, y) {
+    let sum = 0, amp = 0.55, freq = 1.0, w = 1.0;
+    for (let o = 0; o < 4; o++) {
+      let n = 1.0 - Math.abs(vnoise2(x * freq + o * 14.3, y * freq + o * 8.1) * 2.0 - 1.0);
+      n = n * n * w; w = clamp(n * 1.85, 0.2, 1.0);
+      sum += n * amp; freq *= 2.08; amp *= 0.50;
+    }
+    return Math.min(1, sum);
+  }
+  function worleyEdge2(x, y) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    let d1 = 9, d2 = 9;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const cx = ix + dx, cy = iy + dy;
+        const px = cx + 0.15 + hash2(cx * 1.3 + 4.1, cy * 1.7 + 9.2) * 0.7;
+        const py = cy + 0.15 + hash2(cx * 2.1 + 17.3, cy * 1.1 + 3.8) * 0.7;
+        const dist = Math.hypot(x - px, y - py);
+        if (dist < d1) { d2 = d1; d1 = dist; } else if (dist < d2) { d2 = dist; }
+      }
+    }
+    return d2 - d1;
+  }
+  function curlVel(x, y, t) {
+    const s = 0.009, e = 0.08;
+    const n1 = fbm2(x * s, y * s + e + t * 0.4), n2 = fbm2(x * s, y * s - e + t * 0.4);
+    const n3 = fbm2(x * s + e, y * s + t * 0.4), n4 = fbm2(x * s - e, y * s + t * 0.4);
+    return [(n1 - n2) / (2 * e), -(n3 - n4) / (2 * e)];
+  }
+  function hexRGB(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+  function lerpRGB(a, b, t) { return [(a[0] + (b[0] - a[0]) * t) | 0, (a[1] + (b[1] - a[1]) * t) | 0, (a[2] + (b[2] - a[2]) * t) | 0]; }
+
+  // =========================================================================
+  // HIGH-DETAIL ORGANIC NON-AI TEXTURE BAKERY (MODELED ON REF GIFS 1–5!)
+  // =========================================================================
+  const cache = {};
+  function bakePixels(key, sz, fn) {
+    if (cache[key]) return cache[key];
+    const c = document.createElement('canvas'); c.width = sz; c.height = sz;
+    const g = c.getContext('2d'), img = g.createImageData(sz, sz), d = img.data, half = sz * 0.5;
+    for (let y = 0; y < sz; y++) {
+      for (let x = 0; x < sz; x++) {
+        const dx = (x - half) / half, dy = (y - half) / half, r = Math.hypot(dx, dy);
+        if (r >= 1.0) continue;
+        const res = fn(dx, dy, r);
+        if (!res || res[3] <= 0.004) continue;
+        const idx = (y * sz + x) * 4;
+        d[idx] = clamp(res[0], 0, 255) | 0;
+        d[idx + 1] = clamp(res[1], 0, 255) | 0;
+        d[idx + 2] = clamp(res[2], 0, 255) | 0;
+        d[idx + 3] = clamp(res[3] * 255, 0, 255) | 0;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    cache[key] = c; return c;
+  }
+
+  // Palette color ramp helper: deep -> mid -> bright -> pure white-hot!
+  function evalHeatRamp(h, pal) {
+    if (pal === 'solar') {
+      if (h > 0.78) return [255, 254, 232];
+      if (h > 0.52) return lerpRGB([255, 168, 18], [255, 248, 168], (h - 0.52) / 0.26);
+      if (h > 0.24) return lerpRGB([205, 42, 4], [255, 168, 18], (h - 0.24) / 0.28);
+      return lerpRGB([78, 12, 2], [205, 42, 4], h / 0.24);
+    } else if (pal === 'roseBlast') {
+      if (h > 0.78) return [255, 252, 224];
+      if (h > 0.52) return lerpRGB([255, 92, 76], [255, 238, 132], (h - 0.52) / 0.26);
+      if (h > 0.24) return lerpRGB([198, 24, 62], [255, 92, 76], (h - 0.24) / 0.28);
+      return lerpRGB([78, 8, 28], [198, 24, 62], h / 0.24);
+    } else if (pal === 'cryo') {
+      if (h > 0.76) return [248, 254, 255];
+      if (h > 0.46) return lerpRGB([68, 198, 255], [228, 250, 255], (h - 0.46) / 0.30);
+      return lerpRGB([14, 72, 168], [68, 198, 255], h / 0.46);
+    } else if (pal === 'violet') {
+      if (h > 0.78) return [252, 244, 255];
+      if (h > 0.48) return lerpRGB([168, 72, 255], [238, 192, 255], (h - 0.48) / 0.30);
+      return lerpRGB([56, 16, 132], [168, 72, 255], h / 0.48);
+    } else if (pal === 'royalGold') {
+      if (h > 0.78) return [255, 254, 234];
+      if (h > 0.48) return lerpRGB([232, 158, 22], [255, 242, 148], (h - 0.48) / 0.30);
+      return lerpRGB([108, 46, 6], [232, 158, 22], h / 0.48);
+    } else { // ion / electric blue
+      if (h > 0.76) return [242, 252, 255];
+      if (h > 0.45) return lerpRGB([36, 168, 255], [206, 244, 255], (h - 0.45) / 0.31);
+      return lerpRGB([12, 46, 168], [36, 168, 255], h / 0.45);
+    }
+  }
+
+  // 1. REF GIF 4 (A821644D): Dense Polar-Fibrous Radiating Energy Burst Core (160x160!)
+  // Creates hundreds of ultra-detailed organic fibrous light-rays erupting from a blazing irregular white core!
+  function getFibrousBurstCore(pal, variant) {
+    const seed = 5.1 + variant * 11.7;
+    return bakePixels('fcore_' + pal + '_' + variant, 160, (dx, dy, r) => {
+      const ang = Math.atan2(dy, dx);
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      // Asymmetric 5-7 star lobe distortion like A821644D
+      const lobes = 0.72 + 0.26 * Math.cos(ang * 5 + seed) + 0.16 * Math.sin(ang * 8 - seed * 1.3);
+      // Dense crisp high-frequency radial fibers
+      const fiber1 = ridged2(ca * 4.4 + seed, sa * 4.4 + seed);
+      const fiber2 = ridged2(ca * 11.0 + r * 1.6 + seed, sa * 11.0 + r * 1.6 + seed);
+      const streaks = 0.42 + fiber1 * 0.52 + fiber2 * 0.34;
+      const effR = r / Math.max(0.32, lobes * streaks);
+      if (effR >= 1.0) return null;
+      const radial = Math.pow(Math.max(0, 1 - effR), 1.65);
+      const intensity = radial * (0.48 + fiber1 * 0.55 + fiber2 * 0.28);
+      if (intensity <= 0.02) return null;
+      // Keep outer fibers vividly colored instead of white-washing!
+      const heat = clamp(Math.pow(intensity, 1.15) * 0.96);
+      const [R, G, B] = evalHeatRamp(heat, pal);
+      return [R, G, B, Math.min(1, intensity * 1.25)];
+    });
+  }
+
+  // 2. REF GIF 1 (0FFF7FF6): Jagged High-Contrast Sakuga / Hand-Drawn Flame Billow with Crisp Ragged Soot Edges!
+  function getSakugaBlast(pal, variant) {
+    const seed = 8.4 + variant * 13.3;
+    return bakePixels('sak_' + pal + '_' + variant, 128, (dx, dy, r) => {
+      const wx = (fbm2(dx * 2.9 + seed, dy * 2.9 + seed * 1.3) - 0.5) * 1.22;
+      const wy = (fbm2(dx * 2.9 + seed + 5.7, dy * 2.9 + seed * 0.9 + 3.1) - 0.5) * 1.22;
+      const qx = dx + wx * 0.76, qy = dy + wy * 0.76;
+      const n1 = fbm2(qx * 3.5 + seed, qy * 3.5 + seed);
+      const n2 = ridged2(qx * 5.6 + seed * 1.5, qy * 5.6 + seed * 1.5);
+      const raw = Math.pow(Math.max(0, 1 - r), 0.72) * (n1 * 1.38 + n2 * 0.58 - 0.22);
+      if (raw < 0.20) return null;
+      // Crisp negative-space soot cutout notches (exact 0FFF7FF6 splatter look!)
+      const soot = fbm2(dx * 9.8 + seed + 2.1, dy * 9.8 + seed + 6.4);
+      if (raw < 0.48 && soot < 0.38) return null;
+      const alpha = Math.min(1, (raw - 0.20) * 6.0);
+      // 4 vivid stylized heat bands: dark charred rim -> deep fiery mid -> bright amber/accent -> tight white-hot highlights!
+      let heat = clamp((raw - 0.20) * 1.32 + (n2 - 0.42) * 0.34);
+      if (heat > 0.78) heat = 0.88;
+      else if (heat > 0.52) heat = 0.62;
+      else if (heat > 0.28) heat = 0.36;
+      else heat = 0.14;
+      const [R, G, B] = evalHeatRamp(heat, pal);
+      return [R, G, B, alpha];
+    });
+  }
+
+  // 3. Soft Volumetric Ridged Plume (for subtle secondary fire/frost/violet vapor depth)
+  function getRidgedPlume(pal, variant) {
+    const seed = 3.7 + variant * 12.9;
+    return bakePixels('rpl_' + pal + '_' + variant, 104, (dx, dy, r) => {
+      const wx = fbm2(dx * 2.5 + seed, dy * 2.5 + seed * 1.4) - 0.5;
+      const wy = fbm2(dx * 2.5 + seed + 6.4, dy * 2.5 + seed * 1.1 + 3.2) - 0.5;
+      const rid = ridged2((dx + wx * 0.85) * 2.4 + seed, (dy + wy * 0.85) * 2.4 + seed);
+      const fb = fbm2((dx + wx * 0.65) * 3.1 + seed, (dy + wy * 0.65) * 3.1 + seed);
+      const d = Math.pow(Math.max(0, 1 - r), 1.3) * Math.max(0, rid * 0.96 + fb * 0.65 - 0.22);
+      if (d <= 0.02) return null;
+      const [R, G, B] = evalHeatRamp(clamp(d * 1.15 + rid * 0.32), pal);
+      return [R, G, B, Math.min(1, d * 1.32)];
+    });
+  }
+
+  // 4. REF GIF 3 (DF2A1B58): Tight White-Hot Electric Plasma Core Orb
+  function getPlasmaCore(key, rCol, gCol, bCol) {
+    return bakePixels('pcore_' + key, 96, (dx, dy, r) => {
+      const core = Math.exp(-r * r * 18.0);
+      const halo = Math.exp(-r * r * 4.2) * 0.85;
+      const a = Math.min(1, core + halo);
+      if (a < 0.01) return null;
+      const w = Math.pow(core, 0.7);
+      return [rCol * (1 - w) + 255 * w, gCol * (1 - w) + 255 * w, bCol * (1 - w) + 255 * w, a];
+    });
+  }
+
+  // 5. Matte Sculpted Charred Blast Smoke Cloud with Warm Blast-Facing Rim
+  function getBlastSmoke(tintRGB, variant) {
+    const seed = 17.4 + variant * 11.3;
+    const key = 'bsmk_' + tintRGB[0] + '_' + tintRGB[1] + '_' + variant;
+    return bakePixels(key, 96, (dx, dy, r) => {
+      const wx = fbm2(dx * 2.5 + seed, dy * 2.5 + seed) - 0.5;
+      const wy = fbm2(dx * 2.5 + seed + 4.3, dy * 2.5 + seed + 7.1) - 0.5;
+      const n = fbm2((dx + wx * 0.85) * 3.1 + seed, (dy + wy * 0.85) * 3.1 + seed);
+      const d = Math.pow(Math.max(0, 1 - r), 0.72) * (n * 1.52 - 0.20);
+      if (d < 0.20) return null;
+      const a = Math.min(1, (d - 0.20) * 3.8);
+      const rim = Math.max(0, 1 - Math.abs(d - 0.29) / 0.14);
+      const shade = 0.20 + 0.34 * Math.max(0, -dx * 0.4 - dy * 0.4 + 0.5);
+      return [
+        22 + shade * 46 + tintRGB[0] * rim * 0.52,
+        20 + shade * 40 + tintRGB[1] * rim * 0.46,
+        26 + shade * 44 + tintRGB[2] * rim * 0.48,
+        a * 0.92
+      ];
+    });
+  }
+
+  // 6. Voronoi-Cracked Glowing Volcanic / Brick Debris Chunk
+  function getCrackedChunk(glowRGB, variant) {
+    const seed = 9.4 + variant * 10.7;
+    const key = 'vchk_' + glowRGB[0] + '_' + glowRGB[1] + '_' + variant;
+    return bakePixels(key, 80, (dx, dy, r) => {
+      const warp = (fbm2(dx * 3.2 + seed, dy * 3.2 + seed) - 0.5) * 0.36;
+      const rn = r + warp * 0.46;
+      if (rn > 0.90) return null;
+      const a = rn > 0.76 ? (0.90 - rn) / 0.14 : 1.0;
+      const edge = worleyEdge2((dx + warp) * 3.2 + seed, (dy + warp) * 3.2 + seed * 1.3);
+      if (edge < 0.16) {
+        const hot = Math.pow(1 - edge / 0.16, 1.3);
+        return [glowRGB[0] + (255 - glowRGB[0]) * hot * 0.85, glowRGB[1] + (255 - glowRGB[1]) * hot * 0.85, glowRGB[2] + (255 - glowRGB[2]) * hot * 0.75, a];
+      }
+      const shade = clamp(0.32 - dx * 0.28 - dy * 0.30 + fbm2(dx * 10 + seed, dy * 10 + seed) * 0.45);
+      const bounce = Math.max(0, 1 - (edge - 0.16) / 0.22) * 0.42;
+      return [24 + shade * 42 + glowRGB[0] * bounce, 24 + shade * 38 + glowRGB[1] * bounce, 30 + shade * 42 + glowRGB[2] * bounce, a];
+    });
+  }
+
+  // 7. Multi-Faceted 3D Glass / Crystal Shard
+  function getCrystalShard(hexCol, variant) {
+    const key = 'csh_' + hexCol + '_' + variant;
+    if (cache[key]) return cache[key];
+    const [r, g, b] = hexRGB(hexCol);
+    const sz = 64, c = document.createElement('canvas'); c.width = sz; c.height = sz;
+    const ctx = c.getContext('2d'); ctx.translate(32, 32);
+    const w = variant === 0 ? 12 : (variant === 1 ? 8.5 : 14);
+    const h = variant === 0 ? 26 : (variant === 1 ? 28 : 21);
+    ctx.fillStyle = `rgba(${Math.min(255, r + 65)},${Math.min(255, g + 65)},${Math.min(255, b + 65)},0.92)`;
+    ctx.beginPath(); ctx.moveTo(0, -h); ctx.lineTo(-w, -h * 0.12); ctx.lineTo(-w * 0.55, h * 0.68); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = `rgba(${Math.max(0, r * 0.62) | 0},${Math.max(0, g * 0.62) | 0},${Math.max(0, b * 0.62) | 0},0.88)`;
+    ctx.beginPath(); ctx.moveTo(0, -h); ctx.lineTo(w, -h * 0.12); ctx.lineTo(w * 0.55, h * 0.68); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.beginPath(); ctx.moveTo(0, -h); ctx.lineTo(w * 0.36, -h * 0.15); ctx.lineTo(0, h * 0.42); ctx.lineTo(-w * 0.42, -h * 0.18); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 1.15;
+    ctx.beginPath(); ctx.moveTo(0, -h); ctx.lineTo(-w, -h * 0.12); ctx.lineTo(-w * 0.55, h * 0.68); ctx.lineTo(0, h); ctx.lineTo(w * 0.55, h * 0.68); ctx.lineTo(w, -h * 0.12); ctx.closePath(); ctx.moveTo(0, -h); ctx.lineTo(0, h); ctx.stroke();
+    cache[key] = c; return c;
+  }
+
+  // 8. 3D Beveled Shattered Cyan Boss Shield Armor Plate (#09 Shield Break)
+  function getHexArmorPlate(hexCol) {
+    const key = 'hexp_' + hexCol;
+    if (cache[key]) return cache[key];
+    const [r, g, b] = hexRGB(hexCol);
+    const sz = 64, c = document.createElement('canvas'); c.width = sz; c.height = sz;
+    const ctx = c.getContext('2d'); ctx.translate(32, 32);
+    const rad = 24;
+    const gr = ctx.createLinearGradient(-rad, -rad, rad, rad);
+    gr.addColorStop(0, `rgba(${Math.min(255, r + 90)},${Math.min(255, g + 90)},${Math.min(255, b + 90)},0.92)`);
+    gr.addColorStop(0.5, `rgba(${r},${g},${b},0.68)`);
+    gr.addColorStop(1, `rgba(${(r * 0.35) | 0},${(g * 0.35) | 0},${(b * 0.45) | 0},0.88)`);
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 - Math.PI / 6; i ? ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad) : ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad); }
+    ctx.closePath(); ctx.fillStyle = gr; ctx.fill();
+    ctx.strokeStyle = 'rgba(230,250,255,0.95)'; ctx.lineWidth = 2.0; ctx.stroke();
+    cache[key] = c; return c;
+  }
+
+  // 9. 6-Fold Dendritic Crystalline Snowflake (#05 Cryo Nova)
+  function getSnowflake(variant) {
+    const key = 'sf_' + variant;
+    if (cache[key]) return cache[key];
+    const sz = 72, c = document.createElement('canvas'); c.width = sz; c.height = sz;
+    const ctx = c.getContext('2d'); ctx.translate(36, 36);
+    ctx.fillStyle = 'rgba(216,248,255,0.52)';
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; i ? ctx.lineTo(Math.cos(a) * 7, Math.sin(a) * 7) : ctx.moveTo(Math.cos(a) * 7, Math.sin(a) * 7); }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#eafbff'; ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      ctx.save(); ctx.rotate((i * Math.PI) / 3);
+      ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(28, 0); ctx.stroke();
+      ctx.lineWidth = 1.5;
+      for (const [bx, bl] of [[10, 7.5], [18, 9.5], [24, 5]]) {
+        ctx.beginPath(); ctx.moveTo(bx, 0); ctx.lineTo(bx + bl * 0.55, -bl * 0.85); ctx.moveTo(bx, 0); ctx.lineTo(bx + bl * 0.55, bl * 0.85); ctx.stroke();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(32, 0); ctx.lineTo(27.5, -2.8); ctx.lineTo(24, 0); ctx.lineTo(27.5, 2.8); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    cache[key] = c; return c;
+  }
+
+  // 10. Optical 4-Point Diffraction Star Flare
+  function getOpticalFlare(key, r, g, b) {
+    if (cache[key]) return cache[key];
+    const sz = 96, c = document.createElement('canvas'); c.width = sz; c.height = sz;
+    const ctx = c.getContext('2d'), cx = 48, cy = 48;
+    const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 20);
+    bg.addColorStop(0, 'rgba(255,255,255,1)'); bg.addColorStop(0.28, `rgba(${r},${g},${b},0.82)`); bg.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, sz, sz);
+    for (let k = 0; k < 2; k++) {
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(k * Math.PI * 0.5);
+      const lg = ctx.createLinearGradient(-46, 0, 46, 0);
+      lg.addColorStop(0, `rgba(${r},${g},${b},0)`); lg.addColorStop(0.36, `rgba(${r},${g},${b},0.88)`);
+      lg.addColorStop(0.5, 'rgba(255,255,255,1)'); lg.addColorStop(0.64, `rgba(${r},${g},${b},0.88)`); lg.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = lg;
+      ctx.beginPath(); ctx.moveTo(-46, 0); ctx.quadraticCurveTo(0, -2.4, 46, 0); ctx.quadraticCurveTo(0, 2.4, -46, 0); ctx.fill();
+      ctx.restore();
+    }
+    cache[key] = c; return c;
+  }
+
+  // 11. Fractal Faceted Lightning Bolt Helpers (#02 Nova Bomb, #09 Shield Break)
+  function makeFractalBolt(x0, y0, x1, y1, disp, depth, seedVal) {
+    let pts = [[x0, y0], [x1, y1]], d = disp, s = seedVal;
+    for (let it = 0; it < depth; it++) {
+      const next = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], mx = (a[0] + b[0]) * 0.5, my = (a[1] + b[1]) * 0.5;
+        const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+        s = (s * 1664525 + 1013904223) >>> 0;
+        const rv = (s / 4294967296 - 0.5) * 2;
+        next.push([mx - (dy / l) * rv * d, my + (dx / l) * rv * d], b);
+      }
+      pts = next; d *= 0.54;
+    }
+    return pts;
+  }
+
+  function drawFacetedBolt(ctx, pts, baseW, outerCol, midCol, coreCol, alpha = 1) {
+    if (pts.length < 2 || alpha <= 0.02) return;
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    ctx.strokeStyle = outerCol; ctx.lineWidth = baseW * 3.4; ctx.lineCap = 'round'; ctx.stroke();
+    const left = [], right = [];
+    for (let i = 0; i < pts.length; i++) {
+      const u = i / (pts.length - 1), p = pts[i], p0 = pts[Math.max(0, i - 1)], p1 = pts[Math.min(pts.length - 1, i + 1)];
+      const tx = p1[0] - p0[0], ty = p1[1] - p0[1], tl = Math.hypot(tx, ty) || 1;
+      const nx = -ty / tl, ny = tx / tl;
+      const hw = baseW * (0.25 + 0.9 * Math.sin(u * Math.PI));
+      left.push([p[0] + nx * hw, p[1] + ny * hw]); right.push([p[0] - nx * hw, p[1] - ny * hw]);
+    }
+    ctx.beginPath(); left.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
+    ctx.closePath(); ctx.fillStyle = midCol; ctx.fill();
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    ctx.strokeStyle = coreCol; ctx.lineWidth = Math.max(0.9, baseW * 0.58); ctx.stroke();
+    ctx.restore();
+  }
+
+    // =========================================================================
+  // 13 DISTINCT ORGANIC NON-AI VFX ENGINE (ZERO GEOMETRIC LINES/CIRCLES/GRIDS!)
+  // =========================================================================
+  const state = {
+    activeId: 1,
+    t: 0,
+    hitTime: 0.08,
+    life: 1.5,
+    loopDur: 2.05,
+    triggered: false,
+    paused: false,
+    slow: false,
+    autoLoop: true,
+    showPopup: true,
+    parts: [],
+    bolts: [],
+    chainBursts: [],
+    bhParts: [],
+    vacParts: []
+  };
+
+  const BH_COUNT = 540;
+  const BH_HORIZON = 0.23;
+  const TRAIL_PTS = 10;
+  const tBufX = new Float32Array(TRAIL_PTS);
+  const tBufY = new Float32Array(TRAIL_PTS);
+
+  function bhAngSpeed(r) { return 0.62 / Math.pow(Math.max(0.11, r), 1.24); }
+  function bhRadPull(r, base) { return base * (0.42 + 0.58 * Math.pow(BH_HORIZON / Math.max(BH_HORIZON, r), 0.75)); }
+
+  function initBlackHole() {
+    state.bhParts = [];
+    for (let i = 0; i < BH_COUNT; i++) {
+      const bias = Math.pow(rand(), 0.74);
+      const r = BH_HORIZON + bias * (1.0 - BH_HORIZON);
+      const armOffset = (i % 7) * ((Math.PI * 2) / 7);
+      const theta = rand() < 0.60
+        ? armOffset - r * 3.2 + (rand() - 0.5) * 0.75
+        : rand() * Math.PI * 2;
+      state.bhParts.push({
+        r,
+        theta,
+        inwardSpeed: 0.14 + rand() * 0.125,
+        spinFactor: 0.88 + rand() * 0.28,
+        tailScale: 0.75 + rand() * 0.85,
+        width: 0.72 + rand() * 1.42,
+        bright: 0.45 + rand() * 0.55,
+        twinklePhase: rand() * Math.PI * 2
+      });
+    }
+  }
+
+  function initVacuumStreaks(R) {
+    state.vacParts = [];
+    const count = 320;
+    for (let i = 0; i < count; i++) {
+      const r0 = 0.34 + Math.pow(rand(), 0.65) * 1.22;
+      const arm = (i % 6) * ((Math.PI * 2) / 6);
+      const theta = rand() < 0.58 ? arm - r0 * 2.2 + rnd(-0.42, 0.42) : rand() * Math.PI * 2;
+      state.vacParts.push({
+        r: r0,
+        r0,
+        theta,
+        delay: rand() * 0.18,
+        inwardSpeed: 1.02 + rand() * 0.82,
+        spinFactor: 1.25 + rand() * 0.75,
+        tailScale: 0.80 + rand() * 0.75,
+        width: 0.95 + rand() * 1.65,
+        bright: 0.55 + rand() * 0.45,
+        scaleR: R * 1.68
+      });
+    }
+  }
+
+  function getItem(id) {
+    return VFX_ITEMS.find(v => v.id === id) || VFX_ITEMS[0];
+  }
+
+  function trigger(id) {
+    const it = getItem(id);
+    state.activeId = it.id;
+    state.t = 0;
+    state.triggered = false;
+    state.hitTime = it.continuous ? 0 : (it.id === 3 ? 0.05 : it.id === 6 ? 0.05 : 0.08);
+    state.life = it.id === 11 ? 2.15 : (it.id === 3 || it.id === 7 ? 1.32 : (it.id === 6 ? 1.38 : 1.58));
+    state.loopDur = state.life + 0.56;
+    state.parts = [];
+    state.bolts = [];
+    state.chainBursts = [];
+    state.vacParts = [];
+    rng = (73918245 + it.id * 99173) >>> 0;
+    if (it.continuous) initBlackHole();
+  }
+
+  // Helper: push asymmetric clusters of GIF-2 crisp tapered needle spark slashes!
+  function addSparkSlashes(count, R, cols, speedMin, speedMax, lenMin, lenMax, grav = 75) {
+    const clusters = 5 + ((rand() * 4) | 0);
+    const cAngles = [];
+    for (let c = 0; c < clusters; c++) cAngles.push((c / clusters) * Math.PI * 2 + rnd(-0.34, 0.34));
+    for (let i = 0; i < count; i++) {
+      const a = rand() < 0.70
+        ? cAngles[i % clusters] + rnd(-0.24, 0.24)
+        : rand() * Math.PI * 2;
+      const sp = rnd(speedMin, speedMax) * (R / 108);
+      const col = cols[(rand() * cols.length) | 0];
+      state.parts.push({
+        kind: 'sparkSlash',
+        x: Math.cos(a) * rnd(10, 28),
+        y: Math.sin(a) * rnd(10, 28),
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        len: rnd(lenMin, lenMax),
+        w: rnd(1.8, 4.0),
+        col,
+        grav,
+        drag: rnd(0.915, 0.955),
+        age: 0,
+        maxAge: rnd(0.40, 0.88),
+        glint: rand() < 0.30
+      });
+    }
+  }
+
+  // Helper: push GIF-1 jagged Sakuga flame/frost/violet billows (drawn in source-over so colors & soot notches NEVER white-wash!)
+  function addSakugaBillows(count, pal, R, spMin, spMax, szMin, szMax, drag = 0.925, curl = 95, lifeMin = 0.60, lifeMax = 1.12, ox = 0, oy = 0) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + rnd(-0.34, 0.34);
+      const sp = rnd(spMin, spMax) * (R / 108);
+      state.parts.push({
+        kind: 'sakuga',
+        pal,
+        v: i % 5,
+        x: ox + Math.cos(a) * rnd(10, 32),
+        y: oy + Math.sin(a) * rnd(10, 32),
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        sz: rnd(szMin, szMax),
+        grow: rnd(0.82, 1.42),
+        rot: rand() * Math.PI * 2,
+        vrot: rnd(-2.2, 2.2),
+        drag,
+        curl,
+        age: 0,
+        maxAge: rnd(lifeMin, lifeMax)
+      });
+    }
+  }
+
+  function addRidgedPlumes(count, pal, R, spMin, spMax, szMin, szMax, drag = 0.93, curl = 75, lifeMin = 0.62, lifeMax = 1.18) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + rnd(-0.35, 0.35);
+      const sp = rnd(spMin, spMax) * (R / 108);
+      state.parts.push({
+        kind: 'plume',
+        pal,
+        v: i % 5,
+        x: Math.cos(a) * rnd(10, 28),
+        y: Math.sin(a) * rnd(10, 28),
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        sz: rnd(szMin, szMax),
+        grow: rnd(0.95, 1.55),
+        rot: rand() * Math.PI * 2,
+        vrot: rnd(-1.6, 1.6),
+        drag,
+        curl,
+        age: 0,
+        maxAge: rnd(lifeMin, lifeMax)
+      });
+    }
+  }
+
+  function addSmokeClouds(count, tint, R, spMin, spMax, szMin, szMax, ox = 0, oy = 0) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + rnd(-0.38, 0.38);
+      const sp = rnd(spMin, spMax) * (R / 108);
+      state.parts.push({
+        kind: 'smoke',
+        tint,
+        v: i % 4,
+        x: ox + Math.cos(a) * rnd(14, 38),
+        y: oy + Math.sin(a) * rnd(14, 38),
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - rnd(10, 32),
+        sz: rnd(szMin, szMax),
+        grow: rnd(0.90, 1.50),
+        rot: rand() * Math.PI * 2,
+        vrot: rnd(-1.3, 1.3),
+        drag: 0.935,
+        curl: 60,
+        age: 0,
+        maxAge: rnd(0.90, 1.48)
+      });
+    }
+  }
+
+  function addCrackedChunks(count, glowRGB, R, spMin, spMax, szMin, szMax) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + rnd(-0.26, 0.26);
+      const sp = rnd(spMin, spMax) * (R / 108);
+      state.parts.push({
+        kind: 'chunk',
+        glowRGB,
+        v: i % 4,
+        x: Math.cos(a) * rnd(14, 32),
+        y: Math.sin(a) * rnd(14, 32),
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - rnd(22, 68),
+        sz: rnd(szMin, szMax),
+        rot: rand() * Math.PI * 2,
+        vrot: rnd(-8.5, 8.5),
+        grav: 240,
+        drag: 0.972,
+        age: 0,
+        maxAge: rnd(0.86, 1.42)
+      });
+    }
+  }
+
+  function addCrystalShards(count, cols, R, spMin, spMax, szMin, szMax, grav = 165) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + rnd(-0.26, 0.26);
+      const sp = rnd(spMin, spMax) * (R / 108);
+      state.parts.push({
+        kind: 'crystal',
+        col: cols[i % cols.length],
+        v: i % 3,
+        x: Math.cos(a) * rnd(14, 32),
+        y: Math.sin(a) * rnd(14, 32),
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - rnd(14, 52),
+        sz: rnd(szMin, szMax),
+        rot: a + Math.PI * 0.5,
+        vrot: rnd(-10, 10),
+        flipP: rand() * Math.PI * 2,
+        flipS: rnd(5, 11),
+        grav,
+        drag: 0.968,
+        age: 0,
+        maxAge: rnd(0.74, 1.28)
+      });
+    }
+  }
+
+  function spawnBurstParticles(id, R) {
+    if (id === 1 || id === 4) {
+      // #01 Bomb Brick 3x3 & #04 Cluster Mega 3x3: Wide jagged Sakuga rose-gold fire + Voronoi cracked boulders + 3D shards
+      const heavy = id === 4;
+      addSmokeClouds(heavy ? 14 : 11, [251, 113, 133], R, 115, 295, heavy ? 72 : 58, heavy ? 118 : 96);
+      addSakugaBillows(heavy ? 18 : 14, 'roseBlast', R, 135, heavy ? 360 : 300, heavy ? 76 : 64, heavy ? 138 : 114, 0.92, 105, 0.58, 1.08);
+      addSakugaBillows(heavy ? 8 : 6, 'solar', R, 75, 220, 56, 98, 0.91, 90, 0.44, 0.80);
+      addCrackedChunks(heavy ? 10 : 8, [255, 110, 88], R, 185, heavy ? 430 : 365, heavy ? 30 : 24, heavy ? 48 : 40);
+      addCrystalShards(heavy ? 20 : 16, ['#fb7185', '#f97316', '#fde047', '#fff7ed'], R, 230, heavy ? 510 : 440, heavy ? 26 : 22, heavy ? 44 : 38, 175);
+      addSparkSlashes(heavy ? 50 : 40, R, [[255, 250, 210], [255, 198, 72], [251, 113, 133]], 340, 740, 34, 78, 70);
+    } else if (id === 2) {
+      // #02 Nova Bomb: Huge blazing solar eruption + 5 LONG branching fractal ember-lightning bolts!
+      addSmokeClouds(10, [249, 115, 22], R, 120, 285, 62, 106);
+      addSakugaBillows(15, 'solar', R, 140, 355, 70, 128, 0.92, 105, 0.56, 1.05);
+      addCrystalShards(14, ['#f97316', '#fbbf24', '#ef4444', '#fffbeb'], R, 225, 475, 22, 40, 135);
+      addSparkSlashes(48, R, [[255, 252, 220], [255, 185, 56], [249, 115, 22]], 350, 780, 36, 82, 60);
+      for (let i = 0; i < 5; i++) {
+        const ang = (i / 5) * Math.PI * 2 + rnd(-0.24, 0.24);
+        state.bolts.push({
+          ang,
+          len: R * rnd(1.75, 2.05),
+          forkAng: ang + (rand() < 0.5 ? 0.42 : -0.42),
+          seed: (rand() * 99999) | 0,
+          outer: 'rgba(234,88,12,0.58)',
+          mid: 'rgba(255,196,64,0.98)',
+          core: '#fffef2'
+        });
+      }
+    } else if (id === 3) {
+      // #03 Cluster 5th Blast: Snappy GIF-1 Sakuga orange blossom + dramatic GIF-2 golden needle spark slashes!
+      addSmokeClouds(6, [249, 115, 22], R, 95, 225, 48, 82);
+      addSakugaBillows(11, 'solar', R, 120, 290, 58, 104, 0.915, 95, 0.46, 0.86);
+      addCrystalShards(10, ['#facc15', '#fb923c', '#ffffff'], R, 220, 440, 18, 32, 125);
+      addSparkSlashes(58, R, [[255, 254, 226], [253, 214, 72], [251, 146, 60]], 360, 810, 40, 96, 48);
+    } else if (id === 5) {
+      // #05 Cryo Nova: Wide frost explosion + 16 large crisp 6-fold snowflakes + 16 faceted ice crystal shards!
+      addSakugaBillows(12, 'cryo', R, 115, 295, 66, 118, 0.925, 70, 0.60, 1.15);
+      addRidgedPlumes(10, 'cryo', R, 95, 265, 72, 128, 0.935, 65, 0.68, 1.28);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + rnd(-0.22, 0.22);
+        const sp = rnd(165, 415);
+        state.parts.push({
+          kind: 'snowflake',
+          v: i % 3,
+          x: Math.cos(a) * rnd(16, 36),
+          y: Math.sin(a) * rnd(16, 36),
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          sz: rnd(34, 58),
+          rot: rand() * Math.PI * 2,
+          vrot: rnd(-4.2, 4.2),
+          drag: 0.952,
+          curl: 32,
+          age: 0,
+          maxAge: rnd(0.92, 1.48)
+        });
+      }
+      addCrystalShards(16, ['#7dd3fc', '#bae6fd', '#e0f2fe', '#ffffff'], R, 230, 460, 24, 42, 75);
+      addSparkSlashes(38, R, [[242, 253, 255], [148, 224, 255], [56, 189, 248]], 330, 690, 32, 72, 20);
+    } else if (id === 6) {
+      // #06 Vacuum Pull: 320 sweeping sapphire/cyan/white vortex streaks whipping INWARD into a cobalt plasma core!
+      initVacuumStreaks(R);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + rnd(-0.25, 0.25);
+        const dist = rnd(R * 1.15, R * 1.80);
+        state.parts.push({
+          kind: 'vacPlume',
+          pal: 'ion',
+          v: i % 5,
+          ang: a,
+          dist0: dist,
+          swirl: rnd(1.5, 2.6),
+          sz: rnd(52, 92),
+          rot: rand() * Math.PI * 2,
+          vrot: rnd(2.2, 4.5),
+          age: 0,
+          maxAge: rnd(0.75, 1.18)
+        });
+      }
+    } else if (id === 7) {
+      // #07 Fireball Ignite: Wide swirling Sakuga flame crown + curling orange tongues + rising embers!
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + rnd(-0.2, 0.2);
+        const sp = rnd(160, 325);
+        state.parts.push({
+          kind: 'sakuga',
+          pal: 'solar',
+          v: i % 5,
+          x: Math.cos(a) * rnd(14, 34),
+          y: Math.sin(a) * rnd(14, 34),
+          vx: Math.cos(a + 0.58) * sp,
+          vy: Math.sin(a + 0.58) * sp - rnd(26, 65),
+          sz: rnd(62, 112),
+          grow: rnd(0.90, 1.42),
+          rot: rand() * Math.PI * 2,
+          vrot: rnd(2.8, 5.8),
+          drag: 0.925,
+          curl: 125,
+          age: 0,
+          maxAge: rnd(0.60, 1.06)
+        });
+      }
+      addRidgedPlumes(10, 'solar', R, 115, 260, 64, 108, 0.93, 115, 0.58, 1.06);
+      addSparkSlashes(46, R, [[255, 252, 214], [255, 186, 52], [251, 113, 36]], 270, 620, 30, 72, -105);
+    } else if (id === 8) {
+      // #08 Mega Launch: Supersonic burst of 76 LONG tapered cyan/white/gold aerodynamic needle streaks!
+      addRidgedPlumes(12, 'ion', R, 130, 330, 68, 122, 0.925, 90, 0.56, 1.06);
+      addSakugaBillows(8, 'ion', R, 145, 340, 56, 98, 0.915, 80, 0.44, 0.80);
+      addSparkSlashes(76, R, [[244, 253, 255], [125, 211, 252], [56, 189, 248], [254, 240, 138]], 440, 960, 48, 118, 0);
+    } else if (id === 9) {
+      // #09 Boss Shield Break: Cyan plasma rupture + 20 3D beveled hex armor plates + 6 long jagged electric bolts!
+      addRidgedPlumes(10, 'ion', R, 115, 285, 62, 110, 0.93, 70, 0.58, 1.05);
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2 + rnd(-0.18, 0.18);
+        const sp = rnd(210, 480);
+        state.parts.push({
+          kind: 'hexPlate',
+          col: i % 3 === 0 ? '#bae6fd' : '#38bdf8',
+          x: Math.cos(a) * rnd(26, 62),
+          y: Math.sin(a) * rnd(26, 62),
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - rnd(14, 46),
+          sz: rnd(28, 46),
+          rot: a,
+          vrot: rnd(-10, 10),
+          flipP: rand() * Math.PI * 2,
+          flipS: rnd(7, 13),
+          grav: 130,
+          drag: 0.964,
+          age: 0,
+          maxAge: rnd(0.78, 1.32)
+        });
+      }
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + rnd(-0.22, 0.22);
+        state.bolts.push({
+          ang,
+          len: R * rnd(1.65, 1.98),
+          forkAng: ang + (rand() < 0.5 ? 0.36 : -0.36),
+          seed: (rand() * 99999) | 0,
+          outer: 'rgba(14,165,233,0.58)',
+          mid: 'rgba(125,211,252,0.98)',
+          core: '#ffffff'
+        });
+      }
+      addSparkSlashes(46, R, [[244, 253, 255], [125, 211, 252], [56, 189, 248]], 360, 780, 34, 78, 40);
+    } else if (id === 10) {
+      // #10 Boss Phase 2 Enrage: Wide roaring royal-gold + deep-violet Sakuga billows + 18 faceted crystals!
+      addSmokeClouds(10, [168, 85, 247], R, 115, 290, 62, 108);
+      addSakugaBillows(14, 'royalGold', R, 145, 365, 72, 132, 0.925, 95, 0.58, 1.12);
+      addSakugaBillows(10, 'violet', R, 125, 320, 64, 118, 0.93, 100, 0.60, 1.16);
+      addCrystalShards(18, ['#d4af37', '#fb7185', '#c084fc', '#fef08a'], R, 240, 520, 24, 44, 125);
+      addSparkSlashes(52, R, [[255, 252, 216], [244, 196, 68], [216, 148, 255]], 360, 790, 36, 84, 45);
+    } else if (id === 11) {
+      // #11 Boss Defeat Mega Explosion: Colossal finale + 4 wide organic perimeter chain micro-detonations!
+      addSmokeClouds(15, [232, 168, 32], R, 130, 340, 72, 128);
+      addSakugaBillows(14, 'royalGold', R, 155, 395, 82, 148, 0.925, 105, 0.70, 1.32);
+      addSakugaBillows(10, 'roseBlast', R, 135, 355, 72, 132, 0.92, 100, 0.64, 1.22);
+      addSakugaBillows(8, 'violet', R, 115, 310, 66, 118, 0.925, 95, 0.68, 1.26);
+      addCrackedChunks(10, [255, 178, 56], R, 200, 460, 28, 48);
+      addCrystalShards(28, ['#d4af37', '#fef08a', '#fb7185', '#c084fc', '#ffffff'], R, 255, 575, 24, 46, 135);
+      addSparkSlashes(64, R, [[255, 254, 228], [250, 204, 21], [251, 113, 133], [216, 180, 254]], 380, 860, 38, 92, 80);
+      const pals = ['royalGold', 'roseBlast', 'solar', 'violet'];
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + 0.45 + rnd(-0.22, 0.22);
+        const dist = R * rnd(0.82, 1.18);
+        state.chainBursts.push({
+          delay: 0.12 + k * 0.12,
+          x: Math.cos(ang) * dist,
+          y: Math.sin(ang) * dist,
+          pal: pals[k],
+          fired: false
+        });
+      }
+    } else if (id === 12) {
+      // #12 Trial Crate Burst: Wide amethyst Sakuga magic burst + 14 crystals + twinkling golden-violet glints!
+      addSakugaBillows(12, 'violet', R, 125, 305, 64, 116, 0.925, 90, 0.58, 1.10);
+      addRidgedPlumes(10, 'violet', R, 105, 275, 70, 124, 0.935, 85, 0.64, 1.18);
+      addCrystalShards(14, ['#a855f7', '#e9d5ff', '#fde047', '#ffffff'], R, 220, 465, 22, 40, 110);
+      addSparkSlashes(46, R, [[255, 250, 212], [250, 204, 21], [216, 160, 255]], 330, 720, 32, 74, 30);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + rnd(-0.2, 0.2);
+        const sp = rnd(145, 330);
+        state.parts.push({
+          kind: 'starGlint',
+          x: Math.cos(a) * rnd(18, 38),
+          y: Math.sin(a) * rnd(18, 38),
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          sz: rnd(34, 62),
+          col: i % 2 === 0 ? [253, 224, 71] : [216, 180, 254],
+          drag: 0.95,
+          age: 0,
+          maxAge: rnd(0.60, 1.14)
+        });
+      }
+    }
+  }
+
+  // Draw GIF-2 crisp tapered needle spark slash (razor-pointed diamond polygon + optional 4-pt cross glint!)
+  function drawSparkSlash(ctx, p, pf) {
+    const sp = Math.hypot(p.vx, p.vy) || 1;
+    const ux = p.vx / sp, uy = p.vy / sp;
+    const nx = -uy, ny = ux;
+    const len = p.len * (0.38 + 0.85 * pf);
+    const hw = p.w * (0.42 + 0.70 * pf);
+    const headX = p.x + ux * (len * 0.24), headY = p.y + uy * (len * 0.24);
+    const tailX = p.x - ux * (len * 0.76), tailY = p.y - uy * (len * 0.76);
+    const midX = p.x + ux * (len * 0.04), midY = p.y + uy * (len * 0.04);
+    const [r, g, b] = p.col;
+
+    // Outer colored razor needle
+    ctx.beginPath();
+    ctx.moveTo(headX, headY);
+    ctx.lineTo(midX + nx * hw, midY + ny * hw);
+    ctx.lineTo(tailX, tailY);
+    ctx.lineTo(midX - nx * hw, midY - ny * hw);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(${r},${g},${b},${(pf * 0.96).toFixed(3)})`;
+    ctx.fill();
+
+    // Blazing white-hot inner spine
+    const chw = hw * 0.42;
+    ctx.beginPath();
+    ctx.moveTo(p.x + ux * (len * 0.18), p.y + uy * (len * 0.18));
+    ctx.lineTo(midX + nx * chw, midY + ny * chw);
+    ctx.lineTo(p.x - ux * (len * 0.48), p.y - uy * (len * 0.48));
+    ctx.lineTo(midX - nx * chw, midY - ny * chw);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(255,255,255,${(pf * 0.96).toFixed(3)})`;
+    ctx.fill();
+
+    // Crisp 4-pt cross-glint on tip (exact F280378E detail!)
+    if (p.glint && pf > 0.22) {
+      const gs = hw * 3.0 * pf;
+      ctx.fillStyle = `rgba(255,255,255,${(pf * 0.88).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(p.x - gs, p.y); ctx.lineTo(p.x, p.y - gs * 0.20); ctx.lineTo(p.x + gs, p.y); ctx.lineTo(p.x, p.y + gs * 0.20);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - gs); ctx.lineTo(p.x + gs * 0.20, p.y); ctx.lineTo(p.x, p.y + gs); ctx.lineTo(p.x - gs * 0.20, p.y);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  // Draw GIF-5 Upright 540-Particle Long Sweeping Curved Tapered Spiral Vortex Portal (#13 Black Hole!)
+  function drawBlackHoleVortex(ctx, dt, cx, cy, scale) {
+    const maxR = 248 * scale;
+    const scalePx = maxR / 170;
+
+    // 1. Subtle soft violet abyss rim haze right outside the upright event horizon (NO stroked circles!)
+    ctx.save();
+    ctx.translate(cx, cy);
+    const rimGrad = ctx.createRadialGradient(0, 0, maxR * (BH_HORIZON * 0.82), 0, 0, maxR * (BH_HORIZON * 3.1));
+    rimGrad.addColorStop(0.0, 'rgba(0,0,0,0)');
+    rimGrad.addColorStop(0.22, 'rgba(168,85,247,0.38)');
+    rimGrad.addColorStop(0.55, 'rgba(109,40,217,0.14)');
+    rimGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rimGrad;
+    ctx.beginPath(); ctx.arc(0, 0, maxR * (BH_HORIZON * 3.1), 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 2. 540 Long Silky 10-Point Curved Tapered Polygon Streaks (100% upright scaleY = 1.0, exact A1223376 style!)
+    const colInner = [250, 244, 255];
+    const colMid = [182, 110, 255];
+    const colOuter = [76, 28, 184];
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < state.bhParts.length; i++) {
+      const p = state.bhParts[i];
+      if (dt > 0) {
+        p.theta -= bhAngSpeed(p.r) * p.spinFactor * dt;
+        p.r -= bhRadPull(p.r, p.inwardSpeed) * dt;
+        if (p.r <= BH_HORIZON * 0.94) {
+          p.r = 0.96 + rand() * 0.06;
+          p.theta = rand() * Math.PI * 2;
+        }
+      }
+      const u = clamp((p.r - BH_HORIZON) / (1.0 - BH_HORIZON));
+      const fadeOuter = Math.pow(Math.max(0, 1 - u), 0.58) * Math.min(1, (1.02 - p.r) / 0.14);
+      const fadeInner = clamp((p.r - BH_HORIZON * 0.94) / 0.045);
+      const alpha = Math.min(1, p.bright * fadeOuter * fadeInner * (0.85 + 0.15 * Math.sin(state.t * 5.0 + p.twinklePhase)) * (0.76 + 0.34 * (1 - u)));
+      if (alpha < 0.025) continue;
+
+      // Long sweeping curved arc span (matching A1223376's silky fine swirling threads!)
+      const trailSpan = (0.19 + (1 - u) * 0.14) * p.tailScale;
+      let rCur = p.r, thCur = p.theta;
+      const stepDt = trailSpan / (TRAIL_PTS - 1);
+      for (let k = 0; k < TRAIL_PTS; k++) {
+        tBufX[k] = cx + Math.cos(thCur) * rCur * maxR;
+        tBufY[k] = cy + Math.sin(thCur) * rCur * maxR;
+        thCur += bhAngSpeed(rCur) * p.spinFactor * stepDt;
+        rCur += bhRadPull(rCur, p.inwardSpeed) * stepDt;
+      }
+
+      const col = u < 0.42
+        ? lerpRGB(colInner, colMid, u / 0.42)
+        : lerpRGB(colMid, colOuter, (u - 0.42) / 0.58);
+      const headHalfW = p.width * scalePx * (0.55 + 0.55 * (1 - u));
+
+      ctx.beginPath();
+      for (let k = 0; k < TRAIL_PTS; k++) {
+        const hw = headHalfW * Math.pow(1 - k / (TRAIL_PTS - 1), 1.35);
+        const dx = tBufX[Math.min(TRAIL_PTS - 1, k + 1)] - tBufX[Math.max(0, k - 1)];
+        const dy = tBufY[Math.min(TRAIL_PTS - 1, k + 1)] - tBufY[Math.max(0, k - 1)];
+        const len = Math.hypot(dx, dy) || 1;
+        const vx = tBufX[k] + (-dy / len) * hw;
+        const vy = tBufY[k] + (dx / len) * hw;
+        if (k === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
+      }
+      for (let k = TRAIL_PTS - 2; k >= 0; k--) {
+        const hw = headHalfW * Math.pow(1 - k / (TRAIL_PTS - 1), 1.35);
+        const dx = tBufX[Math.min(TRAIL_PTS - 1, k + 1)] - tBufX[Math.max(0, k - 1)];
+        const dy = tBufY[Math.min(TRAIL_PTS - 1, k + 1)] - tBufY[Math.max(0, k - 1)];
+        const len = Math.hypot(dx, dy) || 1;
+        ctx.lineTo(tBufX[k] - (-dy / len) * hw, tBufY[k] - (dx / len) * hw);
+      }
+      ctx.closePath();
+      ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${alpha.toFixed(3)})`;
+      ctx.fill();
+    }
+
+    // 3. Pure Pitch-Black Upright Event Horizon Throat
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    const holeR = maxR * BH_HORIZON;
+    const holeGrad = ctx.createRadialGradient(cx, cy, holeR * 0.76, cx, cy, holeR * 1.10);
+    holeGrad.addColorStop(0.0, 'rgba(0,0,0,1)');
+    holeGrad.addColorStop(0.76, 'rgba(0,0,0,0.99)');
+    holeGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+    ctx.fillStyle = holeGrad;
+    ctx.beginPath(); ctx.arc(cx, cy, holeR * 1.12, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Draw #06 Vacuum Pull 320-Streak Inward Curved Tapered Vortex + Blazing Cobalt Plasma Core!
+  function drawVacuumVortex(ctx, dt, after, u, R) {
+    const colInner = [245, 253, 255];
+    const colMid = [96, 188, 255];
+    const colOuter = [30, 74, 212];
+
+    for (let i = 0; i < state.vacParts.length; i++) {
+      const p = state.vacParts[i];
+      if (after < p.delay) continue;
+      if (dt > 0 && p.r > 0.04) {
+        const angSp = 1.45 / Math.pow(Math.max(0.14, p.r), 1.18);
+        p.theta -= angSp * p.spinFactor * dt;
+        p.r -= p.inwardSpeed * (0.55 + 0.75 * (1 - Math.min(1, p.r))) * dt;
+      }
+      if (p.r <= 0.045) continue;
+      const vn = clamp(p.r / 1.45);
+      const fadeIn = clamp((after - p.delay) / 0.10);
+      const fadeInner = clamp((p.r - 0.045) / 0.12);
+      const alpha = Math.min(1, p.bright * fadeIn * fadeInner * (1 - u * 0.52) * (0.72 + 0.35 * (1 - vn)));
+      if (alpha < 0.025) continue;
+
+      const trailSpan = (0.052 + (1 - vn) * 0.045) * p.tailScale;
+      let rCur = p.r, thCur = p.theta;
+      const stepDt = trailSpan / (TRAIL_PTS - 1);
+      for (let k = 0; k < TRAIL_PTS; k++) {
+        tBufX[k] = Math.cos(thCur) * rCur * p.scaleR;
+        tBufY[k] = Math.sin(thCur) * rCur * p.scaleR;
+        const angSp = 1.45 / Math.pow(Math.max(0.14, rCur), 1.18);
+        thCur += angSp * p.spinFactor * stepDt;
+        rCur += p.inwardSpeed * (0.55 + 0.75 * (1 - Math.min(1, rCur))) * stepDt;
+      }
+
+      const col = vn < 0.45
+        ? lerpRGB(colInner, colMid, vn / 0.45)
+        : lerpRGB(colMid, colOuter, (vn - 0.45) / 0.55);
+      const headHalfW = p.width * (0.55 + 0.65 * (1 - vn));
+
+      ctx.beginPath();
+      for (let k = 0; k < TRAIL_PTS; k++) {
+        const hw = headHalfW * Math.pow(1 - k / (TRAIL_PTS - 1), 1.38);
+        const dx = tBufX[Math.min(TRAIL_PTS - 1, k + 1)] - tBufX[Math.max(0, k - 1)];
+        const dy = tBufY[Math.min(TRAIL_PTS - 1, k + 1)] - tBufY[Math.max(0, k - 1)];
+        const len = Math.hypot(dx, dy) || 1;
+        const vx = tBufX[k] + (-dy / len) * hw;
+        const vy = tBufY[k] + (dx / len) * hw;
+        if (k === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
+      }
+      for (let k = TRAIL_PTS - 2; k >= 0; k--) {
+        const hw = headHalfW * Math.pow(1 - k / (TRAIL_PTS - 1), 1.38);
+        const dx = tBufX[Math.min(TRAIL_PTS - 1, k + 1)] - tBufX[Math.max(0, k - 1)];
+        const dy = tBufY[Math.min(TRAIL_PTS - 1, k + 1)] - tBufY[Math.max(0, k - 1)];
+        const len = Math.hypot(dx, dy) || 1;
+        ctx.lineTo(tBufX[k] - (-dy / len) * hw, tBufY[k] - (dx / len) * hw);
+      }
+      ctx.closePath();
+      ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${alpha.toFixed(3)})`;
+      ctx.fill();
+    }
+
+    // Blazing GIF-3 Electric Cobalt Plasma Core compressing at center!
+    const pulse = Math.sin(clamp(u * 1.08) * Math.PI);
+    const pc = getPlasmaCore('vac_cobalt', 44, 138, 255);
+    const sz = R * (0.68 + 0.98 * pulse);
+    ctx.globalAlpha = Math.min(1, pulse * 1.3);
+    ctx.drawImage(pc, -sz * 0.5, -sz * 0.5, sz, sz);
+    const fb = getFibrousBurstCore('ion', 1);
+    const fsz = R * (0.55 + 1.15 * Math.pow(pulse, 1.4));
+    ctx.save(); ctx.rotate(-state.t * 1.8);
+    ctx.globalAlpha = pulse * 0.65;
+    ctx.drawImage(fb, -fsz * 0.5, -fsz * 0.5, fsz, fsz);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  function stepParticles(dt, after) {
+    // Trigger delayed Boss Defeat organic chain micro-detonations (#11)!
+    for (let k = 0; k < state.chainBursts.length; k++) {
+      const cb = state.chainBursts[k];
+      if (!cb.fired && after >= cb.delay) {
+        cb.fired = true;
+        addSmokeClouds(4, [232, 168, 32], 78, 55, 165, 42, 72, cb.x, cb.y);
+        addSakugaBillows(7, cb.pal, 82, 75, 225, 48, 86, 0.92, 90, 0.45, 0.84, cb.x, cb.y);
+        for (let s = 0; s < 16; s++) {
+          const a = rand() * Math.PI * 2, sp = rnd(190, 440);
+          state.parts.push({
+            kind: 'sparkSlash',
+            x: cb.x, y: cb.y,
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+            len: rnd(22, 54), w: rnd(1.6, 3.4),
+            col: s % 2 === 0 ? [255, 252, 218] : [250, 198, 56],
+            grav: 65, drag: 0.925, age: 0, maxAge: rnd(0.32, 0.62), glint: s % 4 === 0
+          });
+        }
+      }
+    }
+
+    for (let i = state.parts.length - 1; i >= 0; i--) {
+      const p = state.parts[i];
+      p.age += dt;
+      if (p.age >= p.maxAge) { state.parts.splice(i, 1); continue; }
+      if (p.kind === 'vacPlume') continue;
+      if (p.curl) {
+        const [cx, cy] = curlVel(p.x + 280, p.y + 280, state.t);
+        p.vx += cx * p.curl * dt;
+        p.vy += cy * p.curl * dt;
+      }
+      if (p.grav) p.vy += p.grav * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const df = Math.pow(p.drag !== undefined ? p.drag : 0.95, dt * 60);
+      p.vx *= df;
+      p.vy *= df;
+      if (p.vrot) p.rot += p.vrot * dt;
+    }
+  }
+
+  function drawPopup(ctx, cx, cy, scale, item, tHit) {
+    if (!state.showPopup || !item.popup) return;
+    const a = state.t - tHit - 0.03;
+    if (a < 0 || state.t > state.life) return;
+    const k = clamp(a / 0.14);
+    const sc = (1 + 0.42 * (1 - out4(k))) * scale;
+    const fadeOut = clamp((state.life - state.t) / 0.28);
+    const alpha = Math.min(k, fadeOut);
+    ctx.save();
+    ctx.translate(cx, cy - Math.min(item.radius + 54, 198) * scale - 16 * out3(clamp(a)) * scale);
+    ctx.scale(sc, sc);
+    ctx.globalAlpha = alpha;
+    ctx.font = "italic 900 28px 'Arial Narrow', 'Impact', system-ui, sans-serif";
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 6.5; ctx.strokeStyle = '#040508';
+    ctx.strokeText(item.popup, 0, 0);
+    ctx.fillStyle = item.popupColor || '#ffffff';
+    ctx.fillText(item.popup, 0, 0);
+    ctx.restore();
+  }
+
+  // Helper: draw dual layered GIF-4 Polar-Fibrous Radiating Energy Burst Core (vivid & un-clipped!)
+  function drawFibrousCore(ctx, pal, R, u, scaleMult = 1.0, rotSpeed = 0.45, ox = 0, oy = 0) {
+    if (u >= 0.54) return;
+    const k = clamp(u / 0.54);
+    const alpha = (k < 0.08 ? k / 0.08 : Math.pow(1 - (k - 0.08) / 0.92, 1.45)) * 0.88;
+    if (alpha < 0.02) return;
+    const grow = out4(k);
+    const sz1 = R * (1.25 + 2.65 * grow) * scaleMult;
+    const sz2 = R * (0.92 + 2.05 * grow) * scaleMult;
+    const c1 = getFibrousBurstCore(pal, 0);
+    const c2 = getFibrousBurstCore(pal, 1);
+
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.save(); ctx.rotate(u * rotSpeed);
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(c1, -sz1 * 0.5, -sz1 * 0.5, sz1, sz1);
+    ctx.restore();
+    ctx.save(); ctx.rotate(-u * rotSpeed * 1.4 + 0.85);
+    ctx.globalAlpha = alpha * 0.62;
+    ctx.drawImage(c2, -sz2 * 0.5, -sz2 * 0.5, sz2, sz2);
+    ctx.restore();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  function render(ctx, dtRaw, w, h) {
+    const item = getItem(state.activeId);
+    const dt = state.paused ? 0 : Math.min(0.05, Math.max(0.0005, dtRaw)) * (state.slow ? 0.35 : 1.0);
+    state.t += dt;
+
+    if (!item.continuous && state.autoLoop && state.t > state.loopDur) {
+      trigger(state.activeId);
+    }
+
+    const scale = Math.min(w, h) / 560;
+    const cx = w * 0.5, cy = h * 0.5;
+    const R = item.radius;
+    const rgb = hexRGB(item.color);
+
+    // Pure #000000 black background · ZERO drop shadows
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, h);
+
+    if (item.continuous) {
+      if (!state.bhParts.length) initBlackHole();
+      drawBlackHoleVortex(ctx, dt, cx, cy, scale);
+      return;
+    }
+
+    const HIT = state.hitTime;
+    const pre = clamp(state.t / HIT);
+    const after = state.t - HIT;
+    const hit = after >= 0;
+    if (hit && !state.triggered) {
+      state.triggered = true;
+      spawnBurstParticles(item.id, R);
+    }
+    if (hit && dt > 0) stepParticles(dt, after);
+
+    // Punchy camera impact shake right on detonation
+    let sx = 0, sy = 0;
+    if (hit && after < 0.22 && item.shake) {
+      const m = item.shake * 2.0 * (1 - after / 0.22) * scale;
+      sx = Math.sin(state.t * 108) * m;
+      sy = Math.cos(state.t * 139) * m;
+    }
+
+    ctx.save();
+    ctx.translate(cx + sx, cy + sy);
+    ctx.scale(scale, scale);
+
+    // --- PHASE 1: ORGANIC ANTICIPATION CHARGE (ZERO geometric shapes!) ---
+    if (!hit) {
+      ctx.globalCompositeOperation = 'lighter';
+      const pc = getPlasmaCore('pre_' + item.id, rgb[0], rgb[1], rgb[2]);
+      const sz = 28 + 82 * pre * pre;
+      ctx.globalAlpha = pre;
+      ctx.drawImage(pc, -sz * 0.5, -sz * 0.5, sz, sz);
+      ctx.restore();
+      return;
+    }
+
+    const u = clamp(after / (state.life - HIT));
+    const e = out4(u);
+    const f = 1 - u;
+
+    // --- PHASE 2: OPAQUE CHARRED SMOKE + JAGGED SAKUGA BILLOWS (SOURCE-OVER = ZERO WHITE-WASH!) + VORONOI & 3D DEBRIS ---
+    ctx.globalCompositeOperation = 'source-over';
+    // 2a. Charred matte blast smoke underneath
+    for (let i = 0; i < state.parts.length; i++) {
+      const p = state.parts[i];
+      if (p.kind !== 'smoke') continue;
+      const pl = p.age / p.maxAge;
+      const pf = pl < 0.09 ? pl / 0.09 : Math.pow(1 - (pl - 0.09) / 0.91, 1.15);
+      const spr = getBlastSmoke(p.tint, p.v);
+      const sz = p.sz * (0.62 + pl * p.grow);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.globalAlpha = pf * 0.94;
+      ctx.drawImage(spr, -sz * 0.5, -sz * 0.5, sz, sz);
+      ctx.restore();
+    }
+
+    // 2b. Opaque jagged hand-drawn Sakuga flame/frost/violet billows (preserves crisp color steps & soot cutouts!)
+    for (let i = 0; i < state.parts.length; i++) {
+      const p = state.parts[i];
+      if (p.kind !== 'sakuga') continue;
+      const pl = p.age / p.maxAge;
+      const pf = pl < 0.07 ? pl / 0.07 : Math.pow(1 - (pl - 0.07) / 0.93, 1.25);
+      const spr = getSakugaBlast(p.pal, p.v);
+      const sz = p.sz * (0.52 + out3(pl) * p.grow);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.globalAlpha = Math.min(1, pf * 1.05);
+      ctx.drawImage(spr, -sz * 0.5, -sz * 0.5, sz, sz);
+      ctx.restore();
+    }
+
+    // 2c. Voronoi cracked chunks, 3D faceted crystals & 3D beveled hex armor plates on top of smoke/fire!
+    for (let i = 0; i < state.parts.length; i++) {
+      const p = state.parts[i];
+      if (p.kind !== 'chunk' && p.kind !== 'crystal' && p.kind !== 'hexPlate') continue;
+      const pl = p.age / p.maxAge;
+      const pf = pl < 0.08 ? pl / 0.08 : Math.pow(1 - (pl - 0.08) / 0.92, 1.12);
+      if (p.kind === 'chunk') {
+        const spr = getCrackedChunk(p.glowRGB, p.v);
+        const sz = p.sz * (0.76 + 0.34 * pf);
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.globalAlpha = Math.min(1, pf * 1.2);
+        ctx.drawImage(spr, -sz * 0.5, -sz * 0.5, sz, sz);
+        ctx.restore();
+      } else {
+        const spr = p.kind === 'crystal' ? getCrystalShard(p.col, p.v) : getHexArmorPlate(p.col);
+        const flip = 0.30 + 0.70 * Math.abs(Math.cos(state.t * p.flipS + p.flipP));
+        const sz = p.sz * (0.72 + 0.38 * pf);
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, flip);
+        ctx.globalAlpha = Math.min(1, pf * 1.25);
+        ctx.drawImage(spr, -sz * 0.5, -sz * 0.5, sz, sz);
+        ctx.restore();
+      }
+    }
+
+    // --- PHASE 3: LUMINOUS ORGANIC FIBROUS CORES, PLUMES, SNOWFLAKES, BOLTS & SPARK SLASHES ---
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Per-VFX signature organic core & energy structures (ZERO geometric lines/rings/grids!)
+    if (item.id === 1) {
+      drawFibrousCore(ctx, 'roseBlast', R, u, 1.05, 0.42);
+    } else if (item.id === 2) {
+      drawFibrousCore(ctx, 'solar', R, u, 1.15, 0.55);
+      const step = Math.floor(state.t * 18);
+      for (let i = 0; i < state.bolts.length; i++) {
+        const b = state.bolts[i], len = b.len * e;
+        const pts = makeFractalBolt(Math.cos(b.ang) * 14, Math.sin(b.ang) * 14, Math.cos(b.ang) * len, Math.sin(b.ang) * len, 32 * f, 3, b.seed + step * 31);
+        drawFacetedBolt(ctx, pts, 4.8 * f, b.outer, b.mid, b.core, Math.min(1, f * 1.35));
+        if (pts.length > 4) {
+          const mid = pts[(pts.length * 0.5) | 0];
+          const fPts = makeFractalBolt(mid[0], mid[1], mid[0] + Math.cos(b.forkAng) * len * 0.52, mid[1] + Math.sin(b.forkAng) * len * 0.52, 18 * f, 2, b.seed + 77 + step * 19);
+          drawFacetedBolt(ctx, fPts, 2.6 * f, b.outer, b.mid, b.core, Math.min(1, f * 1.15));
+        }
+      }
+    } else if (item.id === 3) {
+      drawFibrousCore(ctx, 'solar', R, u * 1.25, 0.92, 0.65);
+    } else if (item.id === 4) {
+      drawFibrousCore(ctx, 'roseBlast', R, u, 1.18, 0.45);
+    } else if (item.id === 5) {
+      drawFibrousCore(ctx, 'cryo', R, u, 1.12, 0.35);
+    } else if (item.id === 6) {
+      drawVacuumVortex(ctx, dt, after, u, R);
+    } else if (item.id === 7) {
+      drawFibrousCore(ctx, 'solar', R, u * 1.18, 0.98, 1.45);
+    } else if (item.id === 8) {
+      drawFibrousCore(ctx, 'ion', R, u * 1.05, 1.22, 0.85);
+      if (after < 0.28) {
+        const k = 1 - after / 0.28;
+        const pc = getPlasmaCore('mega_c', 56, 189, 248);
+        const sz = R * (1.25 + 0.75 * (1 - k));
+        ctx.globalAlpha = k * 0.9; ctx.drawImage(pc, -sz * 0.5, -sz * 0.5, sz, sz); ctx.globalAlpha = 1;
+      }
+    } else if (item.id === 9) {
+      drawFibrousCore(ctx, 'ion', R, u * 1.15, 1.04, 0.5);
+      const pc = getPlasmaCore('sh_c', 56, 189, 248);
+      if (after < 0.34) {
+        const k = 1 - after / 0.34;
+        const sz = R * (1.25 + 0.55 * (1 - k));
+        ctx.globalAlpha = k * 0.92; ctx.drawImage(pc, -sz * 0.5, -sz * 0.5, sz, sz); ctx.globalAlpha = 1;
+      }
+      const step = Math.floor(state.t * 20);
+      for (let i = 0; i < state.bolts.length; i++) {
+        const b = state.bolts[i], len = b.len * e;
+        const pts = makeFractalBolt(Math.cos(b.ang) * 16, Math.sin(b.ang) * 16, Math.cos(b.ang) * len, Math.sin(b.ang) * len, 30 * f, 3, b.seed + step * 29);
+        drawFacetedBolt(ctx, pts, 4.2 * f, b.outer, b.mid, b.core, Math.min(1, f * 1.3));
+      }
+    } else if (item.id === 10) {
+      drawFibrousCore(ctx, 'royalGold', R, u, 1.15, 0.42);
+      drawFibrousCore(ctx, 'violet', R, u * 1.15, 0.92, -0.58);
+    } else if (item.id === 11) {
+      drawFibrousCore(ctx, 'royalGold', R, u * 1.08, 1.24, 0.38);
+      // Organic mini fibrous burst cores on delayed chain micro-detonations!
+      for (let k = 0; k < state.chainBursts.length; k++) {
+        const cb = state.chainBursts[k];
+        if (after > cb.delay) {
+          const cu = clamp((after - cb.delay) / 0.65);
+          if (cu < 1) drawFibrousCore(ctx, cb.pal, R * 0.56, cu, 0.95, 0.72, cb.x, cb.y);
+        }
+      }
+    } else if (item.id === 12) {
+      drawFibrousCore(ctx, 'violet', R, u, 1.14, 0.55);
+      if (after < 0.28) {
+        const k = 1 - after / 0.28;
+        const pc = getPlasmaCore('tr_c', 168, 85, 247);
+        const sz = R * (1.15 + 0.50 * (1 - k));
+        ctx.globalAlpha = k * 0.85; ctx.drawImage(pc, -sz * 0.5, -sz * 0.5, sz, sz); ctx.globalAlpha = 1;
+      }
+    }
+
+    // Draw additive volumetric plumes, snowflakes, glints & tapered needle spark slashes
+    for (let i = 0; i < state.parts.length; i++) {
+      const p = state.parts[i], pl = p.age / p.maxAge;
+      const pf = pl < 0.08 ? pl / 0.08 : Math.pow(1 - (pl - 0.08) / 0.92, 1.22);
+      if (p.kind === 'plume') {
+        const spr = getRidgedPlume(p.pal, p.v);
+        const sz = p.sz * (0.55 + pl * p.grow);
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.globalAlpha = pf * 0.72;
+        ctx.drawImage(spr, -sz * 0.5, -sz * 0.5, sz, sz);
+        ctx.restore();
+      } else if (p.kind === 'vacPlume') {
+        const rad = p.dist0 * Math.pow(1 - pl, 1.45);
+        const ang = p.ang - p.swirl * pl;
+        const spr = getRidgedPlume(p.pal, p.v);
+        const sz = p.sz * (0.35 + 0.75 * (1 - pl));
+        ctx.save(); ctx.translate(Math.cos(ang) * rad, Math.sin(ang) * rad); ctx.rotate(p.rot + pl * p.vrot);
+        ctx.globalAlpha = Math.sin(pl * Math.PI) * 0.68;
+        ctx.drawImage(spr, -sz * 0.5, -sz * 0.5, sz, sz);
+        ctx.restore();
+      } else if (p.kind === 'snowflake') {
+        const spr = getSnowflake(p.v);
+        const sz = p.sz * (0.68 + 0.42 * pf);
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.globalAlpha = Math.min(1, pf * 1.18);
+        ctx.drawImage(spr, -sz * 0.5, -sz * 0.5, sz, sz);
+        ctx.restore();
+      } else if (p.kind === 'starGlint') {
+        const spr = getOpticalFlare('sg_' + p.col[0], p.col[0], p.col[1], p.col[2]);
+        const tw = 0.6 + 0.4 * Math.sin(state.t * 18 + i);
+        const sz = p.sz * pf * tw;
+        ctx.globalAlpha = pf;
+        ctx.drawImage(spr, p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+      } else if (p.kind === 'sparkSlash') {
+        drawSparkSlash(ctx, p, pf);
+      }
+    }
+
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+
+    // --- PHASE 4: PUNCHY ARCADE POPUP ---
+    drawPopup(ctx, cx, cy, scale, item, HIT);
+  }
+
+  return {
+    ITEMS: VFX_ITEMS,
+    trigger,
+    render,
+    setPaused: v => { state.paused = v; },
+    setSlow: v => { state.slow = v; },
+    setAutoLoop: v => { state.autoLoop = v; },
+    setShowPopup: v => { state.showPopup = v; },
+    getState: () => state
+  };
+
+}
+
+(function(){
+  const c = document.getElementById("c"), ctx = c.getContext("2d", { alpha: false });
+  const eng = createVfxEngine();
+  let W = 600, H = 600, slow = false, paused = false, loop = true, showPopup = true;
+  function rz() {
+    const r = c.parentElement.getBoundingClientRect();
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(1, Math.floor(r.width)); H = Math.max(1, Math.floor(r.height));
+    c.width = Math.floor(W * d); c.height = Math.floor(H * d);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  window.addEventListener("resize", rz); rz();
+  const params = new URLSearchParams(location.search);
+  if (params.get("popup") === "0") { showPopup = false; eng.setShowPopup(false); document.getElementById("btnPopup").classList.remove("active"); }
+  if (params.get("fullscreen") === "1") {
+    document.querySelector(".hud").style.display = "none";
+    const sw = document.getElementById("stageWrap");
+    sw.style.width = "100vw"; sw.style.height = "100vh"; sw.style.border = "none"; sw.style.borderRadius = "0";
+    rz();
+  }
+  eng.trigger(1);
+  document.getElementById("stageWrap").onclick = document.getElementById("btnReplay").onclick = () => eng.trigger(1);
+  document.getElementById("btnSlow").onclick = (e) => { slow = !slow; eng.setSlow(slow); e.target.classList.toggle("active", slow); };
+  document.getElementById("btnPause").onclick = (e) => { paused = !paused; eng.setPaused(paused); e.target.textContent = paused ? "Resume" : "Pause"; e.target.classList.toggle("active", paused); };
+  document.getElementById("btnLoop").onclick = (e) => { loop = !loop; eng.setAutoLoop(loop); e.target.classList.toggle("active", loop); };
+  document.getElementById("btnPopup").onclick = (e) => { showPopup = !showPopup; eng.setShowPopup(showPopup); e.target.classList.toggle("active", showPopup); };
+  window.addEventListener("keydown", e => { if (e.code === "Space") { e.preventDefault(); eng.trigger(1); } });
+  let last = performance.now();
+  function frame(now) {
+    const dt = (now - last) * 0.001; last = now;
+    eng.render(ctx, dt, W, H);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
