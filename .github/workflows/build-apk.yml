@@ -38,8 +38,6 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: android-actions/setup-android@v3
-
       - name: Build web bundle
         working-directory: app
         run: |
